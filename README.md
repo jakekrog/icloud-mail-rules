@@ -1,5 +1,7 @@
 # iCloud Mail Rules
 
+[![CI](https://github.com/jakekrog/icloud-mail-rules/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jakekrog/icloud-mail-rules/actions/workflows/ci.yml?query=branch%3Amain)
+
 A userscript that makes iCloud Mail's server-side rules searchable and exportable.
 
 iCloud Mail rules can only be managed at [icloud.com/mail](https://www.icloud.com/mail), in a single long list with no search. Once you have more than a few dozen rules, finding the one you want means scrolling and squinting. This script adds:

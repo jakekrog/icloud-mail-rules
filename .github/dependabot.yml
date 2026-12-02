@@ -1,0 +1,29 @@
+# Dependabot version updates. Uses .yml because .gitignore excludes *.yaml.
+version: 2
+
+updates:
+  # Actions use exact version tags, locked to commits in
+  # .github/workflows/actions.lock. Dependabot updates the tag and the
+  # matching lockfile entry in the same PR.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Dev dependencies only (jsdom, js-yaml); the userscript has none.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # Minor and patch updates in one PR; majors get their own PRs.
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
