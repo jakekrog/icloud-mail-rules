@@ -10,13 +10,15 @@ Usage: scripts/crop-screenshot.py [--box L,T,R,B] [--radius N] SRC DEST
          window (⌥ leaves out the window shadow). Keep it outside the repo.
   DEST   The cropped PNG, e.g. docs/images/filter-export-dark.png.
 
-The crop includes the sheet's 2px border, and the rounded corners are made
-transparent. If pngquant is on PATH, DEST is then compressed with it, which
+The crop includes the sheet's 2px border, repainted in one solid colour
+because the real border lets the page behind it show through. The rounded
+corners are made transparent. If pngquant is on PATH, DEST is then compressed with it, which
 also strips metadata.
 
 The default --box fits a 3680×2392 capture (the window size used for the
 current screenshots). For another window size, measure the sheet's outer
-border in pixels and pass --box. The script refuses to guess.
+border in pixels and pass --box. The script refuses to guess. To redo an
+image that's already cropped, pass --box 0,0,WIDTH,HEIGHT.
 
 Requires Pillow (pip install pillow).
 """
@@ -30,7 +32,25 @@ from PIL import Image, ImageDraw
 DEFAULT_SIZE = (3680, 2392)
 DEFAULT_BOX = (1028, 680, 2652, 1866)  # left, top, right, bottom (exclusive)
 DEFAULT_RADIUS = 23  # outer corner radius in pixels, border included
+BORDER = 2  # the sheet's border width in pixels
 SUPERSAMPLE = 4  # for a smooth corner edge
+
+
+def rounded_mask(w, h, radius, inset=0):
+    """An antialiased w×h mask: 255 inside a rounded rectangle inset by `inset`."""
+    s = SUPERSAMPLE
+    mask = Image.new("L", (w * s, h * s), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (inset * s, inset * s, (w - inset) * s - 1, (h - inset) * s - 1),
+        radius=max(radius, 0) * s, fill=255)
+    return mask.resize((w, h), Image.LANCZOS)
+
+
+def border_color(im, radius):
+    """The median colour of the top border's straight part."""
+    pixels = [im.getpixel((x, y)) for y in range(BORDER)
+              for x in range(radius + 4, im.size[0] - radius - 4)]
+    return tuple(sorted(p[i] for p in pixels)[len(pixels) // 2] for i in range(3))
 
 
 def parse_box(text):
@@ -51,7 +71,7 @@ def main():
                         help=f"corner radius in pixels (default {DEFAULT_RADIUS})")
     args = parser.parse_args()
 
-    im = Image.open(args.src).convert("RGB")
+    im = Image.open(args.src).convert("RGBA").convert("RGB")
     box = args.box
     if box is None:
         if im.size != DEFAULT_SIZE:
@@ -61,12 +81,17 @@ def main():
 
     im = im.crop(box)
     w, h = im.size
-    s = SUPERSAMPLE
-    mask = Image.new("L", (w * s, h * s), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (0, 0, w * s - 1, h * s - 1), radius=args.radius * s, fill=255)
+    outer = rounded_mask(w, h, args.radius)
+    inner = rounded_mask(w, h, args.radius - BORDER, inset=BORDER)
+
+    # The sheet's border is slightly see-through, so whatever was behind the
+    # sheet shows in it. Repaint it in one solid colour, sampled from the
+    # top edge, which has the least behind it.
+    color = border_color(im, args.radius)
+    solid = Image.new("RGB", (w, h), color)
+    im = Image.composite(im, solid, inner)  # interior from the capture, ring solid
     out = im.convert("RGBA")
-    out.putalpha(mask.resize((w, h), Image.LANCZOS))
+    out.putalpha(outer)  # corners outside the sheet: transparent, border colour
     # A fresh save keeps none of the capture's metadata. 144 DPI marks it as 2×.
     out.save(args.dest, dpi=(144, 144))
     print(f"{args.dest}: {w}×{h}")
