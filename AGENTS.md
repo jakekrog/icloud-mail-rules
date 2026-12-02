@@ -28,6 +28,13 @@ This repo contains a single userscript, `icloud-mail-rules-search.user.js`, that
 - Plain ES5-style JavaScript (`var`, function expressions), matching the existing code. Build UI with `el()` and isolate its styles in shadow roots. The filter `<input>` is the exception: it sits in the light DOM with inline styles. Stop key events from propagating out of our controls (`isolateKeys`), so iCloud's shortcuts and the Settings modal's Esc handler don't fire while the user types.
 - Copying to the clipboard must happen synchronously inside the click handler (Safari requires it). Fetch the data when the menu opens, not when an item is clicked.
 
+## README screenshots
+
+- Only use demo rules with `example.com` addresses, and filter on them (e.g. `example`) so no real rules show. Create them in iCloud just for the screenshot, then delete them.
+- Capture the whole browser window (⌘⇧4, Space, ⌥-click), keep the capture outside the repo, and crop it with `scripts/crop-screenshot.py`. The script crops to the Settings sheet, makes the corners transparent and runs pngquant. Its default crop box only fits a 3680×2392 capture, so pass `--box` for any other size.
+- Raw captures show your inbox, folders and account, and `scripts/check-private-data.sh` can't read text in images, so look at every image before you commit it. `.gitignore` excludes macOS's default screenshot names.
+- Images live in `docs/images/` as dark and light pairs, shown with `<picture>`. Don't use Git LFS: the images are small, and LFS would break plain clones and ZIP downloads.
+
 ## Testing and releases
 
 - `npm test` runs the script in jsdom against a fake Rules page and a mocked API. Add a test for any behavior change.

@@ -4,3 +4,7 @@ node_modules/
 *.json
 !package.json
 !package-lock.json
+# Raw macOS captures show the whole window. Crop them with
+# scripts/crop-screenshot.py and commit only the result.
+Screenshot*.png
+Screen Shot*.png
