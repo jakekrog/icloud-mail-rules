@@ -32,19 +32,20 @@ You need a **userscript manager**: a browser extension that runs small scripts l
 
 ### Chrome, Edge, Firefox
 
-1. Install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
+1. Install [Violentmonkey](https://violentmonkey.github.io/) (open source) or [Tampermonkey](https://www.tampermonkey.net/).
    - On recent Chrome versions, you may also need to turn on **Allow User Scripts** on the extension's details page (on older versions, **Developer mode** on `chrome://extensions`).
 2. Open the [raw script](https://raw.githubusercontent.com/jakekrog/icloud-mail-rules/main/icloud-mail-rules-search.user.js). The manager will offer to install it.
 
-**Updating:** Tampermonkey and Violentmonkey check this repo for new versions automatically. With Userscripts for Safari, reinstall from the raw link (or replace the file) to update.
+**Updating:** Violentmonkey and Tampermonkey check this repo for new versions automatically. With Userscripts for Safari, reinstall from the raw link (or replace the file) to update.
 
 ### Compatibility
 
 | Browser | Manager | Status |
 |---|---|---|
 | Safari (macOS) | Userscripts | Tested |
-| Chrome / Edge | Tampermonkey, Violentmonkey | Untested; expected to work |
-| Firefox | Tampermonkey, Violentmonkey | Untested; the filter should work, export may not |
+| Chrome | Violentmonkey, Tampermonkey | Tested |
+| Edge | Violentmonkey, Tampermonkey | Untested; expected to work |
+| Firefox | Violentmonkey, Tampermonkey | Untested; the filter should work, export may not |
 
 **English only.** The script finds the Rules pane by its English labels, so if icloud.com is shown in another language it does nothing. iCloud in China mainland (icloud.com.cn) isn't supported either.
 
