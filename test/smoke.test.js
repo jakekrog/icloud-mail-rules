@@ -228,10 +228,16 @@ test('YAML quotes anything a parser could misread, and round-trips', async () =>
   const { dom, d, calls } = setup({ rules });
   await tick(10);
   const out = await copyYaml(d, calls);
-  assert.deepEqual(yaml.load(out), [
+  const expected = [
     ...values.map(v => ({ name: v, from: v, move: v })),
     { name: 'Unknown', prefix: 'XHDR', body: '@x', action: 'FLAG', target: '0x1F' }  // raw fallback
-  ]);
+  ];
+  // Read it back as YAML 1.2 (js-yaml's default) and as YAML 1.1 (PyYAML and
+  // other older parsers), which also read words like yes/off and dates as
+  // non-strings. Every value must come back as the same string in both.
+  for (const [label, schema] of [['YAML 1.2', yaml.CORE_SCHEMA], ['YAML 1.1', yaml.YAML11_SCHEMA]]) {
+    assert.deepEqual(yaml.load(out, { schema }), expected, label);
+  }
   // Ordinary values stay unquoted so the file stays readable.
   assert.match(out, /^  from: plain\.com$/m);
   assert.match(out, /^  move: Marketing\/Causes$/m);
