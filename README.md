@@ -45,7 +45,7 @@ You need a **userscript manager**: a browser extension that runs small scripts l
 | Safari (macOS) | Userscripts | Tested |
 | Chrome | Violentmonkey, Tampermonkey | Tested |
 | Edge | Violentmonkey, Tampermonkey | Untested; expected to work |
-| Firefox | Violentmonkey, Tampermonkey | Untested; the filter should work, export may not |
+| Firefox | Violentmonkey, Tampermonkey | Tested (Violentmonkey needs 0.3.2 or later for export) |
 
 **English only.** The script finds the Rules pane by its English labels, so if icloud.com is shown in another language it does nothing. iCloud in China mainland (icloud.com.cn) isn't supported either.
 

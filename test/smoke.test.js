@@ -23,7 +23,7 @@ const RULES = [
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 
 const okResponse = (rules = RULES) =>
-  ({ ok: true, status: 200, json: () => Promise.resolve({ dsId: '12345', mailRules: rules }) });
+  ({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ dsId: '12345', mailRules: rules })) });
 
 // Mirrors iCloud's markup: the whole row is the react-beautiful-dnd drag handle
 // (clicking it opens the rule). The folder icon and the ≡ at the end are both
@@ -35,7 +35,8 @@ function ruleRow(r) {
     `<div>${glyph}</div></div></div>`;
 }
 
-// opts.rules replaces RULES; opts.fetch replaces the mocked rules API.
+// opts.rules replaces RULES; opts.fetch replaces the mocked rules API;
+// opts.before(window) runs just before the script.
 function setup(opts = {}) {
   const rules = opts.rules || RULES;
   const rows = [...rules].sort((x, y) => x.ruleSequence - y.ruleSequence).map(ruleRow).join('');
@@ -66,6 +67,7 @@ function setup(opts = {}) {
   w.URL.revokeObjectURL = () => {};
   w.HTMLAnchorElement.prototype.click = function () { calls.downloads.push(this.download); };
 
+  if (opts.before) opts.before(w);
   w.eval(SCRIPT);
   return { dom, w, d: w.document, calls };
 }
@@ -152,6 +154,32 @@ test('Export menu fetches rules from the derived mcc URL', async () => {
   assert.equal(calls.fetch[0].opts.credentials, 'include');
   assert.equal(calls.fetch[0].opts.method, undefined, 'GET only');
   assert.equal(root.querySelector('.status').textContent, 'All 4 rules, in order');
+  teardown(dom);
+});
+
+test('uses content.fetch when Firefox provides it, not fetch', async () => {
+  // Firefox content scripts have a `content` global whose fetch() is sent as
+  // the page. Define it before the script runs.
+  const pageCalls = [];
+  const { dom, d, calls } = setup({
+    before: w => {
+      w.content = { fetch: (url, init) => { pageCalls.push({ url, init }); return Promise.resolve(okResponse()); } };
+    }
+  });
+  await tick(10);
+  const root = await openMenu(d);
+  assert.equal(pageCalls.length, 1);
+  assert.equal(calls.fetch.length, 0, 'plain fetch unused');
+  assert.equal(pageCalls[0].init.credentials, 'include');
+  assert.equal(root.querySelector('.status').textContent, 'All 4 rules, in order');
+  teardown(dom);
+});
+
+test('ignores a `content` that is an element, not Firefox\'s', async () => {
+  const { dom, d, calls } = setup({ before: w => { w.content = w.document.createElement('div'); } });
+  await tick(10);
+  await openMenu(d);
+  assert.equal(calls.fetch.length, 1, 'fell back to plain fetch');
   teardown(dom);
 });
 

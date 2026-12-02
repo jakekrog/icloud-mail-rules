@@ -1,6 +1,6 @@
 {
   "name": "icloud-mail-rules",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Userscript that adds search and YAML/JSON export to iCloud Mail rules.",
   "license": "MIT",

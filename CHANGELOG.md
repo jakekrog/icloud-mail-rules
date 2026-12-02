@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 — 2026-12-02
+
+- Firefox with Violentmonkey: Export and the rules panel now load your rules. Before, they failed with "Rules request failed (HTTP 401)", because Firefox sent the request as the extension, not as the iCloud page.
+- The script header now includes `@author`, so userscript managers no longer show the author as "not set".
+- README: Chrome and Firefox are now tested with Violentmonkey and Tampermonkey.
+
 ## 0.3.1 — 2026-12-01
 
 - YAML export: values that start with `@` (such as `@linkedin.com` or a `@Waiting` folder) are now quoted. Before, they made the whole file invalid YAML. Values a parser could read as numbers (`0x1F`, `.inf`) are quoted too.

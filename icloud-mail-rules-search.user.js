@@ -2,7 +2,7 @@
 // @name         iCloud Mail Rules Search
 // @namespace    https://github.com/jakekrog/icloud-mail-rules
 // @author       Jake Krog
-// @version      0.3.1
+// @version      0.3.2
 // @description  Adds a filter field and an Export menu (YAML/JSON) to iCloud Mail's Settings → Rules. Read-only.
 // @match        https://www.icloud.com/applications/mail2/*
 // @match        https://beta.icloud.com/applications/mail2/*
@@ -91,12 +91,27 @@
     });
   }
 
+  // In Firefox, a content script's fetch() is sent as the extension, not the
+  // page, and iCloud rejects it (HTTP 401). Firefox's content.fetch() sends it
+  // as the page, like fetch() in other browsers. `content` can also be an
+  // element with id="content", hence the function check.
+  function pageFetch(url, init) {
+    if (typeof content !== 'undefined' && content && typeof content.fetch === 'function') {
+      return content.fetch(url, init);
+    }
+    return fetch(url, init);
+  }
+
   function fetchRules() {
     return waitForApi().then(function (a) {
-      return fetch(a.base + '/rules/?' + a.qs, { credentials: 'include' });
+      return pageFetch(a.base + '/rules/?' + a.qs, { credentials: 'include' });
     }).then(function (r) {
       if (!r.ok) throw new Error('Rules request failed (HTTP ' + r.status + '). Try reloading iCloud Mail.');
-      return r.json();
+      // Parse the text here, so the data belongs to the script even when the
+      // response came from the page (Firefox).
+      return r.text();
+    }).then(function (text) {
+      return JSON.parse(text);
     }).then(function (j) {
       if (!j || !Array.isArray(j.mailRules)) throw new Error('Unexpected response from the rules endpoint.');
       return j.mailRules.slice().sort(function (x, y) { return x.ruleSequence - y.ruleSequence; });
