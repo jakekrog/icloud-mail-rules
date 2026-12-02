@@ -1,6 +1,7 @@
 // ==UserScript==
 // @name         iCloud Mail Rules Search
 // @namespace    https://github.com/jakekrog/icloud-mail-rules
+// @author       Jake Krog
 // @version      0.3.1
 // @description  Adds a filter field and an Export menu (YAML/JSON) to iCloud Mail's Settings → Rules. Read-only.
 // @match        https://www.icloud.com/applications/mail2/*
