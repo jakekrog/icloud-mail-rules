@@ -1,0 +1,7 @@
+# Email addresses allowed in tracked files, one per line (case-insensitive).
+# Checked by scripts/check-private-data.sh. Prefer example.com addresses;
+# only list an address here if it's public and safe to publish.
+
+# README and test sample rules.
+news@linkedin.com
+abc123@privaterelay.appleid.com
