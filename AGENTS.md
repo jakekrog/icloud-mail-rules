@@ -31,5 +31,6 @@ This repo contains a single userscript, `icloud-mail-rules-search.user.js`, that
 ## Testing and releases
 
 - `npm test` runs the script in jsdom against a fake Rules page and a mocked API. Add a test for any behavior change.
+- CI (`.github/workflows/ci.yml`) runs `npm test` on supported Node LTS versions and fails if `@version`, `package.json` and the top `CHANGELOG.md` entry disagree. Actions are pinned to commit SHAs; keep them pinned when updating.
 - jsdom can't check CSP or real clipboard and download behavior. Manually check changes in Safari with the Userscripts app.
 - Release: bump the version in `@version` (script header), `package.json` and `CHANGELOG.md`, then run `npm test`.

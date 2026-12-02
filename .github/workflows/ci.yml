@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Check script syntax
+        run: node --check icloud-mail-rules-search.user.js
+      - run: npm test
+
+  version:
+    name: Versions match
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare @version, package.json and CHANGELOG.md
+        run: |
+          script=$(sed -nE 's|^// @version +([^ ]+).*|\1|p' icloud-mail-rules-search.user.js)
+          pkg=$(node -p "require('./package.json').version")
+          changelog=$(sed -nE 's|^## ([0-9][^ ]*).*|\1|p' CHANGELOG.md | head -n1)
+          echo "userscript @version: $script"
+          echo "package.json:        $pkg"
+          echo "CHANGELOG.md:        $changelog"
+          if [ -z "$script" ] || [ "$script" != "$pkg" ] || [ "$script" != "$changelog" ]; then
+            echo "::error::Versions differ. Bump @version, package.json and CHANGELOG.md together."
+            exit 1
+          fi
