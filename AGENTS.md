@@ -34,6 +34,6 @@ This repo contains a single userscript, `icloud-mail-rules-search.user.js`, that
 - CI (`.github/workflows/ci.yml`) runs `npm test` on supported Node LTS versions, plus two version checks in `scripts/` that you can also run locally:
   - `scripts/check-versions-match.sh` fails if `@version`, `package.json` and the top `CHANGELOG.md` entry disagree.
   - `scripts/check-version-bump.sh origin/main` fails if the userscript changed but `@version` didn't go up. Userscript managers only update when `@version` increases. On a PR, the `no-version-bump` label skips this check (for changes users don't need, like comment fixes).
-- Keep CI logic in `scripts/`, not inline in the workflow. Actions are pinned to commit SHAs; keep them pinned when updating.
+- Keep CI logic in `scripts/`, not inline in the workflow. Actions are pinned to commit SHAs; keep them pinned when updating. Dependabot (`.github/dependabot.yml`) opens weekly PRs for actions and npm dev dependencies.
 - jsdom can't check CSP or real clipboard and download behavior. Manually check changes in Safari with the Userscripts app.
 - Release: bump the version in `@version` (script header), `package.json` and `CHANGELOG.md`, then run `npm test`.
