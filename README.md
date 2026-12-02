@@ -4,7 +4,7 @@
 
 A userscript that makes iCloud Mail's server-side rules searchable and exportable.
 
-iCloud Mail rules can only be managed at [icloud.com/mail](https://www.icloud.com/mail), in a single long list with no search. Once you have more than a few dozen rules, finding the one you want means scrolling and squinting. This script adds:
+At [icloud.com/mail](https://www.icloud.com/mail), iCloud Mail rules are a single long list with no search. Once you have more than a few dozen rules, finding the one you want means scrolling and squinting. This script adds:
 
 - **A filter field** in **Settings → Rules**. Type to hide rules that don't match. It matches on rule name, address, subject text and folder, and spaces mean AND (`linkedin notif`).
 - **An Export menu** next to it: copy or download all your rules as **YAML** (readable and diff-friendly, good for keeping in version control) or **JSON** (the exact data iCloud stores).
