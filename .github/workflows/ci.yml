@@ -37,6 +37,19 @@ jobs:
         run: node --check icloud-mail-rules-search.user.js
       - run: npm test
 
+  guards:
+    name: Guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: No rule exports or unlisted email addresses
+        run: scripts/check-private-data.sh
+      - name: Userscript keeps the hard rules
+        run: scripts/check-hard-rules.sh
+
   version:
     name: Version
     runs-on: ubuntu-latest

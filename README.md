@@ -123,9 +123,11 @@ See [docs/API.md](docs/API.md) for notes on the private endpoints icloud.com use
 ## Development
 
 ```sh
-npm install
+npm install  # also turns on the git hooks in .githooks/
 npm test     # runs the script in jsdom against a mocked iCloud page and API
 ```
+
+The pre-commit hook blocks rule exports and real email addresses, checks the userscript against its read-only and CSP rules, and checks that the versions match. The pre-push hook runs the tests.
 
 To try changes, edit the file in your userscript manager (or your Userscripts folder) and reload iCloud Mail.
 

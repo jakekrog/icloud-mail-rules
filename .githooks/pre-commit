@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#
+# Fast checks on what's about to be committed. `npm install` turns this hook
+# on (the "prepare" script sets core.hooksPath to .githooks). Skip it once
+# with `git commit --no-verify`. CI runs the important checks again.
+
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+USERSCRIPT="icloud-mail-rules-search.user.js"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+# The staged userscript, so partly staged edits are checked as committed.
+staged="$tmp/$USERSCRIPT"
+git show ":$USERSCRIPT" > "$staged"
+
+failed=0
+
+# Runs a command quietly and prints its output only if it fails.
+check() {
+  local name=$1 output
+  shift
+  if ! output=$("$@" 2>&1); then
+    echo "✗ $name"
+    printf '%s\n' "$output" | sed 's/^/    /'
+    failed=1
+  fi
+}
+
+check "Whitespace errors or conflict markers" git diff --cached --check
+check "Rule exports or email addresses" scripts/check-private-data.sh
+check "Userscript hard rules" scripts/check-hard-rules.sh - < "$staged"
+check "Userscript syntax" node --check "$staged"
+# Reads the working tree, since it compares three files.
+check "Versions match" scripts/check-versions-match.sh
+
+if (( failed )); then
+  echo
+  echo "Commit blocked. Fix the above, or skip once with: git commit --no-verify"
+  exit 1
+fi

@@ -7,6 +7,7 @@
   "author": "Jake Krog",
   "repository": "github:jakekrog/icloud-mail-rules",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "test": "node --test test/*.test.js"
   },
   "devDependencies": {
