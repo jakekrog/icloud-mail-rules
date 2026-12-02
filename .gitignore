@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+*.yaml
+*.json
+!package.json
+!package-lock.json
