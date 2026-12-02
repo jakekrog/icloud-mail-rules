@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseded PR runs are cancelled. Runs on main are not, so a quick second
+  # merge can't cancel a release mid-way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -81,3 +83,24 @@ jobs:
       # Fails if .github/workflows/actions.lock is out of sync with the
       # workflows, or a locked commit no longer matches its tag upstream.
       - uses: github/gh-actions-lock@verify/v0.5.1
+
+  release:
+    name: Release
+    # Only on main, and only after every other job passes.
+    needs: [test, guards, version, lockfile]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, to find the commit that set @version.
+          fetch-depth: 0
+      # Does nothing unless @version has no release yet.
+      - name: Release a new @version
+        run: scripts/release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

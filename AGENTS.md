@@ -48,3 +48,4 @@ This repo contains a single userscript, `icloud-mail-rules-search.user.js`, that
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs for actions (updating the lockfile too) and npm dev dependencies, waiting 7 days after each release.
 - jsdom can't check CSP or real clipboard and download behavior. Manually check changes in Safari with the Userscripts app.
 - Release: bump the version in `@version` (script header), `package.json` and `CHANGELOG.md`, then run `npm test`.
+- Merging a version bump to main is the release. Userscript managers update from the raw file on main (`@updateURL`), not from tags or releases. After every check passes on main, CI's Release job runs `scripts/release.sh`. If `v<version>` has no GitHub release yet, the script tags the commit that last changed the `@version` line and creates a release, using the version's CHANGELOG.md entry as the notes and attaching the userscript. To preview a release, run `scripts/release.sh --dry-run`.

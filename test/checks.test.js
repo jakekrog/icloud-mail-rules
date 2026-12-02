@@ -124,3 +124,96 @@ test('private data: unstaged files are ignored', () => {
     { 'ok.md': REAL_ADDRESS + '\n', 'rules.yaml': 'rules: []\n' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+// --- Release scripts ---
+
+const RELEASE_NOTES = path.join(ROOT, 'scripts', 'release-notes.sh');
+
+test('release notes: prints one entry without heading or blank edges', () => {
+  const r = spawnSync('bash', [RELEASE_NOTES, '0.2.0'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '- Filter field built into the native Settings → Rules pane.\n');
+});
+
+test('release notes: a missing version fails', () => {
+  const r = spawnSync('bash', [RELEASE_NOTES, '9.9.9'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /No CHANGELOG\.md entry for 9\.9\.9/);
+});
+
+// Makes a throwaway repo with two commits: the first sets @version 1.2.3,
+// the second edits a userscript comment and the README. Runs release.sh with
+// a fake gh that logs its arguments; `released` makes `gh release view` succeed.
+function release({ released = false, args = [] } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'icloud-rules-release-'));
+  try {
+    const git = (...a) => {
+      const r = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+        '-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.trim();
+    };
+    const write = (p, s) => fs.writeFileSync(path.join(dir, p), s);
+    git('init', '-q');
+    fs.mkdirSync(path.join(dir, 'scripts'));
+    for (const f of ['release.sh', 'release-notes.sh', 'check-versions-match.sh']) {
+      fs.copyFileSync(path.join(ROOT, 'scripts', f), path.join(dir, 'scripts', f));
+    }
+    write('icloud-mail-rules-search.user.js', '// ==UserScript==\n// @version      1.2.3\n// ==/UserScript==\n// v1\n');
+    write('package.json', '{ "version": "1.2.3" }\n');
+    write('CHANGELOG.md', '# Changelog\n\n## 1.2.3 — 2026-12-02\n\n- New thing.\n\n## 1.2.2 — 2026-12-01\n\n- Old thing.\n');
+    git('add', '.');
+    git('commit', '-qm', 'Release 1.2.3');
+    const versionCommit = git('rev-parse', 'HEAD');
+    write('icloud-mail-rules-search.user.js', '// ==UserScript==\n// @version      1.2.3\n// ==/UserScript==\n// v2\n');
+    write('README.md', 'docs\n');
+    git('commit', '-qam', 'Comment fix');
+    git('add', 'README.md');
+    git('commit', '-qm', 'Docs');
+
+    const bin = path.join(dir, 'bin');
+    fs.mkdirSync(bin);
+    const log = path.join(dir, 'gh.log');
+    fs.writeFileSync(path.join(bin, 'gh'), [
+      '#!/usr/bin/env bash',
+      'printf "%s\\n" "$*" >> "$GH_LOG"',
+      'if [[ "$1 $2" == "release view" ]]; then exit "$GH_VIEW_EXIT"; fi',
+      'if [[ "$1 $2" == "release create" ]]; then cp "${@: -1}" "$GH_LOG.asset"; fi'
+    ].join('\n') + '\n', { mode: 0o755 });
+
+    const r = spawnSync('bash', ['scripts/release.sh', ...args], {
+      cwd: dir, encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GH_LOG: log, GH_VIEW_EXIT: released ? '0' : '1' }
+    });
+    const read = p => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+    return { r, versionCommit, calls: read(log), asset: read(log + '.asset') };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('release: creates vVERSION at the commit that set @version', () => {
+  const { r, versionCommit, calls, asset } = release();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const create = calls.split('\n').find(l => l.startsWith('release create'));
+  assert.ok(create, calls);
+  assert.match(create, new RegExp(`^release create v1\\.2\\.3 --target ${versionCommit} --title v1\\.2\\.3 --notes - New thing\\. `));
+  assert.doesNotMatch(calls, /Old thing/);
+  // The attached userscript is the one from the version commit, not HEAD.
+  assert.match(asset, /\/\/ v1\n$/);
+});
+
+test('release: does nothing if the release exists', () => {
+  const { r, calls } = release({ released: true });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /Release v1\.2\.3 already exists/);
+  assert.doesNotMatch(calls, /release create/);
+});
+
+test('release: --dry-run creates nothing', () => {
+  const { r, calls } = release({ args: ['--dry-run'] });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /Release v1\.2\.3 at [0-9a-f]+ Release 1\.2\.3/);
+  assert.match(r.stdout, /Dry run: nothing created/);
+  assert.doesNotMatch(calls, /release create/);
+});
