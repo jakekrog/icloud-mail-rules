@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 #
-# Fails if the userscript breaks one of the hard rules in AGENTS.md: it must
-# stay read-only (GET …/rules/ only), run in the content context, never use
-# eval or inject scripts, and never read cookies or auth headers.
+# Fails if the userscript breaks one of the hard rules in AGENTS.md, or a
+# promise in the README's "Privacy and safety" section: it must stay
+# read-only (GET …/rules/ only), run only in iCloud Mail's frame and in the
+# content context, never use eval or inject scripts, never read cookies or
+# auth headers, never reach any other host, store nothing, and load no
+# outside code.
 #
 # This is a tripwire, not proof. It greps for the obvious ways to break a
 # rule. Comment lines are skipped so the code can still say what it avoids.
@@ -51,6 +54,16 @@ forbid '[{,[:space:]]method[[:space:]]*:' \
 forbid 'XMLHttpRequest|sendBeacon|GM_xmlhttpRequest|GM\.xmlHttpRequest' \
   'Use fetch for the one GET request; other request APIs are not allowed.'
 
+# No third parties or telemetry: nothing else may reach the network.
+forbid 'WebSocket|EventSource|new[[:space:]]+Image\b|\bimport[[:space:]]*\(' \
+  'Only the one fetch to the rules endpoint may use the network.'
+forbid '(createElement|\bel)\([[:space:]]*['\''"](iframe|img|link|object|embed|audio|video)\b' \
+  'Elements that load remote content are not allowed: no third parties.'
+
+# No storage: exports go to the clipboard or a download, nowhere else.
+forbid 'localStorage|sessionStorage|indexedDB|GM_setValue|GM\.setValue' \
+  'The script must not store anything in the browser.'
+
 # Content context only: iCloud's CSP blocks eval and injected scripts.
 forbid '\beval[[:space:]]*\(' \
   'eval is blocked by iCloud CSP and not allowed.'
@@ -67,11 +80,50 @@ forbid 'document\.cookie|cookieStore' \
 forbid '[Aa]uthorization|getResponseHeader|getAllResponseHeaders|\.headers\b' \
   'The script must never read auth headers or response headers.'
 
-# The header is all comments, so check it on the full source.
-if ! grep -qE '^//[[:space:]]*@inject-into[[:space:]]+content[[:space:]]*$' <<< "$src"; then
-  echo "::error file=$label::The header must say // @inject-into content (never page)."
+# The header is all comments, so check it separately.
+header=$(sed -n '/^\/\/ ==UserScript==/,/^\/\/ ==\/UserScript==/p' <<< "$src")
+
+# Reports a header problem.
+header_error() {
+  echo "::error file=$label::$1"
   status=1
+}
+
+if [[ -z "$header" ]]; then
+  header_error "No // ==UserScript== header found."
 fi
+if ! grep -qE '^//[[:space:]]*@inject-into[[:space:]]+content[[:space:]]*$' <<< "$header"; then
+  header_error "The header must say // @inject-into content (never page)."
+fi
+
+# Runs only in iCloud Mail's frame, with no manager APIs and no outside code.
+MATCH_RE='^https://(www|beta)\.icloud\.com/applications/mail2/'
+matches=0
+grants=0
+while IFS= read -r line; do
+  key=$(sed -nE 's|^//[[:space:]]*@([A-Za-z-]+).*|\1|p' <<< "$line")
+  value=$(sed -nE 's|^//[[:space:]]*@[A-Za-z-]+[[:space:]]*(.*[^[:space:]])?[[:space:]]*$|\1|p' <<< "$line")
+  case "$key" in
+    match)
+      matches=$((matches + 1))
+      [[ "$value" =~ $MATCH_RE ]] ||
+        header_error "@match $value: the script may only run in iCloud Mail's frame (https://www.icloud.com/applications/mail2/ or beta)."
+      ;;
+    grant)
+      grants=$((grants + 1))
+      [[ "$value" == "none" ]] ||
+        header_error "@grant $value: the script must use @grant none, so it gets no manager APIs (network, storage)."
+      ;;
+    require | resource)
+      header_error "@$key loads outside code. The script must stay one self-contained file."
+      ;;
+    include | connect)
+      header_error "@$key is not allowed. Use @match, for iCloud Mail only."
+      ;;
+  esac
+done <<< "$header"
+(( matches > 0 )) || header_error "No @match line. The script must say where it runs."
+(( grants > 0 )) || header_error "No @grant line. The script must say @grant none."
 
 if (( status == 0 )); then
   echo "OK: $label keeps the hard rules."
