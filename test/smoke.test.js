@@ -381,3 +381,69 @@ test('dragging rules is blocked while the filter has text', async () => {
   assert.equal(reorderIcon.hasAttribute('title'), false);
   teardown(dom);
 });
+
+// The README's "Privacy and safety" section, checked at runtime. The whole
+// flow (filter, every Export item, every panel control) runs with cookies,
+// storage and every network API except fetch trapped. Every fetch must be the
+// one GET to iCloud's rules endpoint, and nothing that loads from another
+// host may be added to the page. check-hard-rules.sh covers code this flow
+// doesn't reach.
+test('privacy: only GETs the rules endpoint; no cookies, storage or other network', async () => {
+  const touched = [];
+  const trap = (obj, name) => Object.defineProperty(obj, name, {
+    configurable: true,
+    get() { touched.push(name); return undefined; },
+    set() { touched.push(name); }
+  });
+  const { dom, w, d, calls } = setup({
+    before: w => {
+      trap(w.document, 'cookie');
+      for (const name of ['localStorage', 'sessionStorage', 'indexedDB', 'cookieStore', 'open',
+        'XMLHttpRequest', 'WebSocket', 'EventSource', 'Image']) trap(w, name);
+      trap(w.navigator, 'sendBeacon');
+    }
+  });
+  await tick(10);
+
+  const input = d.querySelector('[aria-label="Filter rules"]');
+  input.value = 'git';
+  input.dispatchEvent(new w.Event('input'));
+
+  const root = menuOf(d);
+  for (const label of ['Copy YAML', 'Download YAML', 'Copy JSON', 'Download JSON']) {
+    if (root.querySelector('.menu').hidden) await openMenu(d);
+    menuItem(root, label).click();
+    await tick(10);
+  }
+
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { altKey: true, shiftKey: true, code: 'KeyR', bubbles: true }));
+  await tick(10);
+  const panel = d.getElementById('icloud-mail-rules-panel').shadowRoot;
+  const search = panel.querySelector('input');
+  search.value = 'marketing';
+  search.dispatchEvent(new w.Event('input'));
+  const folder = panel.querySelector('select');
+  folder.value = 'Marketing';
+  folder.dispatchEvent(new w.Event('change'));
+  const button = label => [...panel.querySelectorAll('button')].find(b => b.textContent === label);
+  for (const label of ['Refresh', 'YAML ↓', 'JSON ↓', '✕']) {
+    button(label).click();
+    await tick(10);
+  }
+
+  assert.deepEqual(touched, [], `touched: ${touched.join(', ')}`);
+  assert.equal(calls.fetch.length, 4, 'two menu opens (Download closes it), the panel and Refresh');
+  for (const { url, opts } of calls.fetch) {
+    assert.match(url, /^https:\/\/p102-mcc\.icloud\.com\/cc\/mail\/v1\/account\/12345\/rules\/\?/);
+    assert.deepEqual(Object.keys(opts), ['credentials'], 'no method, headers or body');
+  }
+  assert.ok(calls.copied, 'copied to the clipboard');
+  assert.equal(calls.downloads.length, 4, 'two downloads from the menu, two from the panel');
+
+  const roots = [d, ...[...d.querySelectorAll('*')].filter(e => e.shadowRoot).map(e => e.shadowRoot)];
+  for (const r of roots) {
+    assert.equal(r.querySelectorAll('script, img, iframe, link, object, embed, audio, video, source').length, 0,
+      'nothing that loads from another host');
+  }
+  teardown(dom);
+});

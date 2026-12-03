@@ -121,6 +121,8 @@ The rule list exactly as iCloud returns it, sorted by `ruleSequence`. It include
 - **No third parties, no telemetry, no storage.** Exports go to your clipboard or your Downloads folder and nowhere else.
 - One small, dependency-free file you can read in a few minutes: [`icloud-mail-rules-search.user.js`](icloud-mail-rules-search.user.js).
 
+These claims are checked on every change. A [privacy test](test/smoke.test.js) runs the script with cookies, storage and every network API other than `fetch` blocked, and fails if anything but the one `GET` to the rules endpoint happens. [`scripts/check-hard-rules.sh`](scripts/check-hard-rules.sh) rejects code or header lines that would break them, including code the test doesn't reach.
+
 ## How it works
 
 See [docs/API.md](docs/API.md) for notes on the private endpoints icloud.com uses for rules, including the write endpoint this script deliberately does not use.

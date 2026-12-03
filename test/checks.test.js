@@ -20,7 +20,16 @@ function hardRules(src) {
 const REAL_ADDRESS = 'someone' + '@gmail.com';
 const SSH_URL = 'git+ssh://git' + '@github.com/a/b.git';
 
-const HEADER = '// ==UserScript==\n// @inject-into  content\n// ==/UserScript==\n';
+// A minimal header that passes every header rule. HEADER_LINES lets tests
+// say which line a code problem is on.
+const HEADER_FIELDS = [
+  '// @match        https://www.icloud.com/applications/mail2/*',
+  '// @grant        none',
+  '// @inject-into  content'
+];
+const header = (fields = HEADER_FIELDS) => ['// ==UserScript==', ...fields, '// ==/UserScript=='].join('\n') + '\n';
+const HEADER = header();
+const HEADER_LINES = HEADER_FIELDS.length + 2;
 
 test('hard rules: the real userscript passes', () => {
   const r = spawnSync('bash', [HARD_RULES], { encoding: 'utf8' });
@@ -42,12 +51,22 @@ for (const [name, line] of [
   ['script injection', "document.createElement('script');"],
   ['script injection via el()', "el('script', {});"],
   ['cookies', 'var c = document.cookie;'],
-  ['auth headers', "var h = res.headers.get('Authorization');"]
+  ['auth headers', "var h = res.headers.get('Authorization');"],
+  ['a WebSocket', "var s = new WebSocket('wss://tracker.example.com');"],
+  ['EventSource', "var s = new EventSource('https://tracker.example.com');"],
+  ['an image beacon', "new Image().src = 'https://tracker.example.com/p';"],
+  ['a dynamic import', "import('https://cdn.example.com/m.js');"],
+  ['a remote iframe', "document.createElement('iframe');"],
+  ['a remote image via el()', "el('img', { src: url });"],
+  ['localStorage', "localStorage.setItem('rules', json);"],
+  ['sessionStorage', "sessionStorage.setItem('rules', json);"],
+  ['indexedDB', "indexedDB.open('rules');"],
+  ['GM storage', "GM_setValue('rules', json);"]
 ]) {
   test(`hard rules: ${name} fails`, () => {
     const r = hardRules(HEADER + 'var ok = 1;\n' + line + '\n');
     assert.equal(r.status, 1, r.stdout);
-    assert.match(r.stdout, /::error file=icloud-mail-rules-search\.user\.js,line=5::/);
+    assert.match(r.stdout, new RegExp(`::error file=icloud-mail-rules-search\\.user\\.js,line=${HEADER_LINES + 2}::`));
   });
 }
 
@@ -57,10 +76,34 @@ test('hard rules: comment lines are ignored', () => {
 });
 
 test('hard rules: @inject-into page fails', () => {
-  const r = hardRules('// @inject-into  page\nvar ok = 1;\n');
+  const r = hardRules(header([HEADER_FIELDS[0], HEADER_FIELDS[1], '// @inject-into  page']) + 'var ok = 1;\n');
   assert.equal(r.status, 1);
   assert.match(r.stdout, /@inject-into content/);
 });
+
+test('hard rules: a missing header fails', () => {
+  const r = hardRules('var ok = 1;\n');
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /No \/\/ ==UserScript== header/);
+});
+
+for (const [name, fields, message] of [
+  ['@match outside iCloud Mail', [...HEADER_FIELDS, '// @match        https://example.com/*'], /@match https:\/\/example\.com\/\*: the script may only run/],
+  ['@match on the top-level mail page', ['// @match        https://www.icloud.com/mail/*', ...HEADER_FIELDS.slice(1)], /@match https:\/\/www\.icloud\.com\/mail\/\*/],
+  ['no @match', HEADER_FIELDS.slice(1), /No @match line/],
+  ['a granted manager API', [...HEADER_FIELDS, '// @grant        GM_setValue'], /@grant GM_setValue: the script must use @grant none/],
+  ['no @grant', [HEADER_FIELDS[0], HEADER_FIELDS[2]], /No @grant line/],
+  ['@require', [...HEADER_FIELDS, '// @require      https://cdn.example.com/lib.js'], /@require loads outside code/],
+  ['@resource', [...HEADER_FIELDS, '// @resource     css https://cdn.example.com/a.css'], /@resource loads outside code/],
+  ['@include', [...HEADER_FIELDS, '// @include      *'], /@include is not allowed/],
+  ['@connect', [...HEADER_FIELDS, '// @connect      example.com'], /@connect is not allowed/]
+]) {
+  test(`hard rules: header with ${name} fails`, () => {
+    const r = hardRules(header(fields) + 'var ok = 1;\n');
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, message);
+  });
+}
 
 // Makes a throwaway git repo with the private-data check, stages `files`
 // (path -> contents) with `git add -f`, writes `unstaged` files without
